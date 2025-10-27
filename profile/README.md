@@ -9,14 +9,11 @@ This organization hosts the internal software that powers DevOptix's business op
 - **Internal Systems:** Applications and services for managing operations, HR, finance, and client delivery.
 - **Private Infrastructure:** Codebases designed to support and scale DevOptix’s internal processes.
 
-### Open Source and Innovation
+### Open Source Support
 
-Our open-source projects, experiments, and incubation work are hosted separately under:
+We back a curated set of open-source initiatives in different ways, including contributions and funding where appropriate.
 
-- [DevOptix Labs](https://github.com/devoptix-labs)
-
-As DevOptix grows, additional linked organizations may be added.  
-**DevOptix will always serve as the central point to navigate across our GitHub ecosystem.**
+- [Routecraft](https://github.com/routecraftjs/routecraft)
 
 ---
 
