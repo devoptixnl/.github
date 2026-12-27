@@ -78,6 +78,28 @@ check fail 'dependabot[bot]' '' "[$own,$(commit 'dependabot[bot]' 'dependabot[bo
 check pass 'dependabot[bot]' 'Closes #1' "[$own,$(commit me me true 1)]"
 check fail 'renovate[bot]' ''
 
+# The warning about proof, which never changes the result.
+warns() { # yes|no body [author type]
+  jq -n --arg b "$2" --arg t "${3:-User}" '{user: {login: "me", type: $t}, body: $b}' >"$work/api/repos_acme_app_pulls_9"
+  local out said=no
+  out=$(PATH="$work/bin:$PATH" FAKE_API="$work/api" GITHUB_REPOSITORY=acme/app PR=9 GITHUB_STEP_SUMMARY=/dev/null bash "$here/check.sh" 2>&1) || { failed=1; echo "failed on proof: $out"; }
+  grep -q 'title=No proof' <<<"$out" && said=yes
+  [ "$said" = "$1" ] || { failed=1; printf 'expected warning %s, got %s: %s\n' "$1" "$said" "$2"; }
+}
+warns yes 'Closes #1'
+warns yes $'Closes #1\n## Proof\n\n## Details\nx'
+warns yes $'Closes #1\r\n## Proof\r\n\r\n<!--\r\nWhat was tried.\r\n-->\r\n\r\n## Details\r\nx'
+warns yes $'Closes #1\n<!--\n## Proof\nx\n-->'
+warns no $'Closes #1\r\n## Proof\r\n\r\nThe page loads.\r\n'
+warns no $'Closes #1\n### proof\n### Before\n![shot](x)\n## Details'
+warns no $'Closes #1\n## Proof\nNothing to show: documentation.'
+warns no $'Closes #1\nStrip `<!--` first.\n## Proof\nran it'
+warns no $'Closes #1\n```\n<!-- x\n```\n## Proof\n```\n3 pass\n```'
+warns yes $'Closes #1\n```\n## Proof\nx\n```'
+warns no $'Closes #1\n ## **Proof**\nran it'
+warns no 'Closes #1' Bot
+warns yes "$(sed 's/<!-- Closes #12, or .*-->/Closes #1/' "$here/../.github/PULL_REQUEST_TEMPLATE.md")"
+
 # Runs without a pull request.
 PR='' EVENT=push check pass '' ''
 PR='' EVENT=workflow_dispatch REF=refs/heads/topic check fail '' ''
