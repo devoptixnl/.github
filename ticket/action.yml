@@ -1,5 +1,5 @@
 name: Ticket
-description: Fails when the pull request links no open ticket. Only Dependabot's own pull requests need none.
+description: Fails when the pull request links no open ticket, and warns when it shows no proof. Only Dependabot's own pull requests need none.
 
 runs:
   using: composite

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Passes when the description of pull request $PR links an open issue of the
 # same organisation. It reads the pull request live and not from the event, so
-# a re-run judges what the description says now.
+# a re-run judges what the description says now. It also warns when the section
+# "Proof" is missing or empty, which fails nothing.
 set -euo pipefail
 
 owner=${GITHUB_REPOSITORY%%/*}
@@ -45,6 +46,18 @@ if [ "$(jq -r .user.login <<<"$pull")" = "dependabot[bot]" ]; then
     [.[][] | select((.commit.verification.verified and .committer.login == "web-flow"
       and (.author.login == "dependabot[bot]" or (.parents | length) == 2)) | not)] | length')
   [ "$others" -gt 0 ] || pass "Dependabot needs no ticket"
+fi
+
+# What a bot opens, such as a release, was proven in the pull requests it carries.
+proof=$(jq -r '
+  .user.type == "Bot" or (
+    [.body // "" | gsub("<!--[\\s\\S]*?(?:-->|\\z)"; "") | split("\n")[] | gsub("\\s+$"; "")]
+    | (map(test("^#{1,6}\\s+proof\\b"; "i")) | index(true)) as $at
+    | $at != null and (.[$at + 1:]
+      | .[:(map(test("^#{1,2}\\s")) | index(true)) // length]
+      | any(. != "")))' <<<"$pull" || echo true)
+if [ "$proof" != true ]; then
+  echo "::warning title=No proof::Add a section 'Proof' to the description: what was tried and what came out, as a screenshot, a video, logs or test output. With nothing to show, write 'Nothing to show:' and why."
 fi
 
 # Comments, as in a template, and code are not links to who reads the
