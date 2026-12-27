@@ -31,6 +31,7 @@ fi
 
 # GitHub signs what Dependabot commits, and the merge that "Update branch"
 # makes. Any other commit on its branch is somebody's work and needs a ticket.
+# A merge whose conflict was solved in the browser looks the same and passes.
 if [ "$(jq -r .user.login <<<"$pull")" = "dependabot[bot]" ]; then
   others=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/commits?per_page=100" | jq -s '
     [.[][] | select((.commit.verification.verified and .committer.login == "web-flow"
@@ -38,12 +39,13 @@ if [ "$(jq -r .user.login <<<"$pull")" = "dependabot[bot]" ]; then
   [ "$others" -gt 0 ] || pass "Dependabot needs no ticket"
 fi
 
-# Comments, as in a template, and code are not links to who reads the description.
+# Comments, as in a template, and code are not links to who reads the
+# description. One pattern, so that whichever starts first wins.
 links=$(jq -r --arg owner "$owner" --arg repo "${GITHUB_REPOSITORY#*/}" '
   .body // ""
-  | gsub("<!--[\\s\\S]*?(-->|\\z)"; " ")
-  | gsub("(?<![^\\n])[ \\t]*(?<fence>```|~~~)[\\s\\S]*?(\\n[ \\t]*\\k<fence>|\\z)"; " ")
-  | gsub("`[^`\\n]*`"; " ")
+  | gsub("<!--[\\s\\S]*?(?:-->|\\z)"
+      + "|(?<![^\\n])[ \\t>]*(?<fence>```+|~~~+)[^`\\n]*\\n[\\s\\S]*?(?:(?<![^\\n])[ \\t>]*\\k<fence>[ \\t\\r]*(?=\\n|\\z)|\\z)"
+      + "|(?<!`)(?<ticks>`+)(?!`)[^\\n]*?(?<!`)\\k<ticks>(?!`)"; " ")
   | [scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of):?\\s+(?:https://github\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)|(?:([\\w.-]+)/([\\w.-]+))?#(\\d+))\\b")
     | [.[0] // .[3] // $owner, .[1] // .[4] // $repo, .[2] // .[5]]
     | select(.[0] | ascii_downcase == ($owner | ascii_downcase))

@@ -58,6 +58,12 @@ check fail me '<!-- Closes #1'
 check fail me '`Closes #1`'
 check fail me $'text\r\n```md\r\nCloses #1\r\n```\r\n'
 check pass me $'```md\r\nCloses #2\r\n```\r\nCloses #1'
+check pass me 'Strip `<!--` from it. Closes #1'
+check pass me $'```\n<!-- open\n```\nCloses #1'
+check pass me '```x``` is renamed. Closes #1'
+check fail me '``Closes #1``'
+check fail me $'> ```\n> Closes #1\n> ```'
+check fail me $'```md\n```js\nCloses #1\n```'
 
 commit() { # author committer verified parents
   jq -nc --arg a "$1" --arg c "$2" --argjson v "$3" --argjson p "$4" \
