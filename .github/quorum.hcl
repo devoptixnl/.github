@@ -4,3 +4,8 @@
 path "*" {
   maintainers = [team("devoptix-maintainers")]
 }
+
+# Every repository runs the ticket check from main as part of its required check.
+path "ticket/**" {
+  maintainers = [team("infra")]
+}

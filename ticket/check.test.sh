@@ -13,6 +13,7 @@ cat >"$work/bin/gh" <<'EOF'
 for path; do :; done
 path=${path%%\?*}
 path=${path,,}
+[ "$path" = .status ] && { echo "$COMPARED"; exit; }
 cat "$FAKE_API/${path//\//_}" 2>/dev/null
 EOF
 chmod +x "$work/bin/gh"
@@ -29,12 +30,12 @@ issue stranger/app 5 open
 cp "$work/api/repos_stranger_app_issues_5" "$work/api/repos_acme_app_issues_5"
 
 failed=0
-check() { # expected author body [commits json] [event]
+check() { # expected author body [commits json]
   jq -n --arg a "$2" --arg b "$3" '{user: {login: $a}, body: $b, head: {sha: "abc"}}' >"$work/api/repos_acme_app_pulls_9"
   echo "${4:-[]}" >"$work/api/repos_acme_app_pulls_9_commits"
   local out code=pass
-  out=$(PATH="$work/bin:$PATH" FAKE_API="$work/api" GITHUB_REPOSITORY=acme/app PR=9 GITHUB_SHA="${SHA:-base}" \
-    GITHUB_EVENT_NAME="${5:-pull_request_target}" GITHUB_STEP_SUMMARY=/dev/null bash "$here/check.sh" 2>&1) || code=fail
+  out=$(PATH="$work/bin:$PATH" FAKE_API="$work/api" GITHUB_REPOSITORY=acme/app PR="${PR-9}" GITHUB_SHA=abc \
+    GITHUB_REF="${REF:-refs/heads/main}" GITHUB_EVENT_NAME="${EVENT:-pull_request_target}" COMPARED="${COMPARED:-}" GITHUB_STEP_SUMMARY=/dev/null bash "$here/check.sh" 2>&1) || code=fail
   if [ "$code" != "$1" ]; then
     failed=1
     printf 'expected %s, got %s: %s\n  %s\n' "$1" "$code" "$3" "$out"
@@ -77,8 +78,11 @@ check fail 'dependabot[bot]' '' "[$own,$(commit 'dependabot[bot]' 'dependabot[bo
 check pass 'dependabot[bot]' 'Closes #1' "[$own,$(commit me me true 1)]"
 check fail 'renovate[bot]' ''
 
-check fail me 'Closes #1' '[]' workflow_dispatch
-SHA=abc check pass me 'Closes #1' '[]' workflow_dispatch
+# Runs without a pull request.
+PR='' EVENT=push check pass '' ''
+PR='' EVENT=workflow_dispatch REF=refs/heads/topic check fail '' ''
+PR='' EVENT=release REF=refs/tags/v1 COMPARED=behind check pass '' ''
+PR='' EVENT=release REF=refs/tags/v1 COMPARED=ahead check fail '' ''
 
 [ "$failed" = 0 ] && echo "all cases pass"
 exit "$failed"

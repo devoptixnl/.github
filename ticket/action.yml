@@ -1,11 +1,6 @@
 name: Ticket
 description: Fails when the pull request links no open ticket. Only Dependabot's own pull requests need none.
 
-inputs:
-  pull-request:
-    description: Number of the pull request, for a run no pull request started.
-    default: ${{ github.event.pull_request.number }}
-
 runs:
   using: composite
   steps:
@@ -13,4 +8,4 @@ runs:
       run: '"$GITHUB_ACTION_PATH/check.sh"'
       env:
         GH_TOKEN: ${{ github.token }}
-        PR: ${{ inputs.pull-request }}
+        PR: ${{ github.event.pull_request.number }}

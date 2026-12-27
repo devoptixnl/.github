@@ -14,20 +14,28 @@ pass() {
 fail() {
   echo "::error title=No open ticket::$1"
   cat >>"$GITHUB_STEP_SUMMARY" <<'EOF'
-Write `Closes #12` or `Part of #12` in the description of the pull request, with the number of an open issue. `Closes` also closes it when this merges. The check runs again when you save the description.
+Write `Closes #12` or `Part of #12` in the description of the pull request, with the number of an open issue. `Closes` also closes it when this merges. Then press **Re-run failed jobs** on this run: only this last job runs again, not the tests.
 
 A closed issue does not count. An issue in another repository (`Part of owner/repo#12`) counts only when that repository is public, because this check cannot read a private one.
 EOF
   exit 1
 }
 
-pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
-
-# A run started by hand reports on the commit it was started on, so it may only
-# judge the pull request of that commit.
-if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$(jq -r .head.sha <<<"$pull")" != "$GITHUB_SHA" ]; then
-  fail "Pull request #$PR is not at the commit this run is for"
+# A run without a pull request reports the same check on its commit. On main that
+# is fine; anywhere else it could turn a pull request green that has no ticket.
+if [ -z "$PR" ]; then
+  if [ "$GITHUB_REF" = refs/heads/main ]; then
+    pass "On main there is no pull request to check"
+  fi
+  if [ "$GITHUB_EVENT_NAME" = release ]; then
+    status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+    case "$status" in identical | behind) pass "This release is made from main" ;; esac
+  fi
+  echo "::error title=No pull request::A run started by hand on a branch cannot pass this check. Use the run of the pull request, or push to the branch."
+  exit 1
 fi
+
+pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
 
 # GitHub signs what Dependabot commits, and the merge that "Update branch"
 # makes. Any other commit on its branch is somebody's work and needs a ticket.
