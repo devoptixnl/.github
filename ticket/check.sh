@@ -48,25 +48,28 @@ if [ "$(jq -r .user.login <<<"$pull")" = "dependabot[bot]" ]; then
   [ "$others" -gt 0 ] || pass "Dependabot needs no ticket"
 fi
 
-# What a bot opens, such as a release, was proven in the pull requests it carries.
-proof=$(jq -r '
+# Comments, as in a template, and code are not text to who reads the
+# description. One pattern, so that whichever starts first wins.
+hidden='<!--[\s\S]*?(?:-->|\z)'
+hidden+='|(?<![^\n])[ \t>]*(?<fence>```+|~~~+)[^`\n]*\n[\s\S]*?(?:(?<![^\n])[ \t>]*\k<fence>[ \t\r]*(?=\n|\z)|\z)'
+hidden+='|(?<!`)(?<ticks>`+)(?!`)[^\n]*?(?<!`)\k<ticks>(?!`)'
+
+# What a bot opens, such as a release, was proven in the pull requests it
+# carries. Code counts as something written: a log can be the proof.
+proof=$(jq -r --arg hidden "$hidden" '
   .user.type == "Bot" or (
-    [.body // "" | gsub("<!--[\\s\\S]*?(?:-->|\\z)"; "") | split("\n")[] | gsub("\\s+$"; "")]
-    | (map(test("^#{1,6}\\s+proof\\b"; "i")) | index(true)) as $at
+    [.body // "" | gsub($hidden; if .fence or .ticks then "code" else "" end) | split("\n")[]]
+    | (map(test("^ {0,3}#{1,6}\\s+\\W*proof\\b"; "i")) | index(true)) as $at
     | $at != null and (.[$at + 1:]
-      | .[:(map(test("^#{1,2}\\s")) | index(true)) // length]
-      | any(. != "")))' <<<"$pull" || echo true)
+      | .[:(map(test("^ {0,3}#{1,2}\\s")) | index(true)) // length]
+      | any(test("\\S"))))' <<<"$pull" || echo true)
 if [ "$proof" != true ]; then
   echo "::warning title=No proof::Add a section 'Proof' to the description: what was tried and what came out, as a screenshot, a video, logs or test output. With nothing to show, write 'Nothing to show:' and why."
 fi
 
-# Comments, as in a template, and code are not links to who reads the
-# description. One pattern, so that whichever starts first wins.
-links=$(jq -r --arg owner "$owner" --arg repo "${GITHUB_REPOSITORY#*/}" '
+links=$(jq -r --arg owner "$owner" --arg repo "${GITHUB_REPOSITORY#*/}" --arg hidden "$hidden" '
   .body // ""
-  | gsub("<!--[\\s\\S]*?(?:-->|\\z)"
-      + "|(?<![^\\n])[ \\t>]*(?<fence>```+|~~~+)[^`\\n]*\\n[\\s\\S]*?(?:(?<![^\\n])[ \\t>]*\\k<fence>[ \\t\\r]*(?=\\n|\\z)|\\z)"
-      + "|(?<!`)(?<ticks>`+)(?!`)[^\\n]*?(?<!`)\\k<ticks>(?!`)"; " ")
+  | gsub($hidden; " ")
   | [scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of):?\\s+(?:https://github\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)|(?:([\\w.-]+)/([\\w.-]+))?#(\\d+))\\b")
     | [.[0] // .[3] // $owner, .[1] // .[4] // $repo, .[2] // .[5]]
     | select(.[0] | ascii_downcase == ($owner | ascii_downcase))

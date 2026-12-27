@@ -93,6 +93,10 @@ warns yes $'Closes #1\n<!--\n## Proof\nx\n-->'
 warns no $'Closes #1\r\n## Proof\r\n\r\nThe page loads.\r\n'
 warns no $'Closes #1\n### proof\n### Before\n![shot](x)\n## Details'
 warns no $'Closes #1\n## Proof\nNothing to show: documentation.'
+warns no $'Closes #1\nStrip `<!--` first.\n## Proof\nran it'
+warns no $'Closes #1\n```\n<!-- x\n```\n## Proof\n```\n3 pass\n```'
+warns yes $'Closes #1\n```\n## Proof\nx\n```'
+warns no $'Closes #1\n ## **Proof**\nran it'
 warns no 'Closes #1' Bot
 warns yes "$(sed 's/<!-- Closes #12, or .*-->/Closes #1/' "$here/../.github/PULL_REQUEST_TEMPLATE.md")"
 
